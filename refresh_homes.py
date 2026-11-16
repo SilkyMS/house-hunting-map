@@ -8,12 +8,21 @@ def nk(a,z):
     ab={'road':'rd','street':'st','avenue':'ave','lane':'ln','drive':'dr','court':'ct','place':'pl','boulevard':'blvd','north':'n','south':'s','east':'e','west':'w'}
     return ' '.join(ab.get(w,w) for w in na_(a))+'|'+z.strip()[:5]
 oz={zp(f['properties']['url']):f for f in old}; oa={nk(f['properties']['address'],f['properties']['zip']):f for f in old}
-fmt=lambda v,m:'not available' if v.strip() in ('--','') else (('$' if m else '')+f"{int(float(v.replace(',','').replace('$',''))):,}" if re.fullmatch(r'[\d,.$]+',v.strip()) else v.strip())
+fmt=lambda v,m:'not available' if (v or '').strip() in ('--','') else (('$' if m else '')+f"{int(float(v.replace(',','').replace('$',''))):,}" if re.fullmatch(r'[\d,.$]+',(v or '').strip()) else (v or '').strip())
+def price_fmt(r):
+    v=(r.get('price') or '').strip()
+    return 'Price not listed' if v in ('--','') else fmt(v,1)
+def status_fmt(r):
+    v=(r.get('price') or '').strip()
+    st=(r.get('status') or '').strip()
+    if v in ('--','') and st.lower() in ('for sale','auction',''):
+        return 'Auction'
+    return st or 'For sale'
 feats,added,changes,matched,todo=[],[],[],set(),[]
 for r in new:
     o=oz.get(zp(r['url'])) or oa.get(nk(r['address'],r['zip']))
-    p={'list':r['list'],'status':r['status'],'address':r['address'],'city':r['city'],'state':r['state'],'zip':r['zip'],
-       'price':fmt(r['price'],1),'beds':fmt(r['beds'],0),'baths':fmt(r['baths'],0),'sqft':fmt(r['sqft'],0),'url':r['url'].strip() or 'not available'}
+    p={'list':r['list'],'status':status_fmt(r),'address':r['address'],'city':r['city'],'state':r['state'],'zip':r['zip'],
+       'price':price_fmt(r),'beds':fmt(r['beds'],0),'baths':fmt(r['baths'],0),'sqft':fmt(r['sqft'],0),'url':r['url'].strip() or 'not available'}
     if o:
         matched.add(id(o)); p['geocoder']=o['properties']['geocoder']
         if o['properties']['price']!=p['price']: p['prev_price']=o['properties']['price']; changes.append((r['address'],r['city'],o['properties']['price'],p['price']))
